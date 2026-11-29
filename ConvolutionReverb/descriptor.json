@@ -2,7 +2,7 @@
     "identifier": "dev.cmajor.examples.ConvolutionReverb",
     "name": "reverb",
     "vendor": "Cmajor Software Ltd",
-    "description": "reverb",
+    "description": "A zero-latency convolution reverb with a fixed impulse response",
     "version": "1.0",
     "apiVersion": "2.0.0", 
     "keywords": [ "Cmajor" ],
