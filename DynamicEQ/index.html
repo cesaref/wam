@@ -82,6 +82,14 @@
   .cp-cpu-budget-value { font-family: var(--cp-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .cp-cpu-note { margin: 10px 12px 0; font-size: 11px; color: var(--cp-fg-subtle); }
 
+  /* the "Get WAM" popover */
+  .wam-link-hint { margin: 0 12px 10px; color: var(--dim); }
+  .wam-link-row { display: flex; gap: 6px; margin: 0 12px; }
+  .wam-url { flex: 1; min-width: 0; padding: 5px 8px; font: 12px var(--cp-mono); color: var(--text); background: var(--bg);
+             border: 1px solid var(--border); border-radius: 4px; }
+  .wam-url:focus { outline: none; border-color: var(--accent); }
+  .wam-link-status { min-height: 1.3em; margin: 8px 12px 0; font-size: 11px; color: var(--dim); }
+
   @media (max-width: 640px) { .title small, .cp-cpu-spark { display: none; } }
 </style>
 </head>
@@ -99,6 +107,7 @@
     <button id="midi" title="Use the browser's MIDI inputs" hidden>MIDI</button>
     <button id="keyboard" title="Show or hide the on-screen keyboard" hidden>Keyboard</button>
     <button id="stop" title="All notes off (Escape)" hidden>Stop</button>
+    <button id="get-wam" title="Get the URL of this plugin's WAM module, to use it in another host">Get WAM</button>
   </div>
 </header>
 <main id="panel"></main>
@@ -392,22 +401,50 @@ function createCPUDisplay (patchConnection)
                          + `over many blocks, and each peak is the least that its slowest block can have taken.`;
   });
 
-  const popover = document.createElement ("div");
-  popover.className = "cp-popover";
-  popover.setAttribute ("role", "dialog");
-  popover.setAttribute ("aria-label", "CPU history");
-  popover.hidden = true;
-  popover.append (view.element);
-  document.body.append (popover);
-
   const button = document.createElement ("button");
   button.className = "cp-cpu-button";
   button.title = "Audio CPU load: click for its history";
-  button.setAttribute ("aria-haspopup", "dialog");
-  button.setAttribute ("aria-expanded", "false");
   button.hidden = true;
   button.append (meter.element, sparkline.element);
   $("audio").before (button);
+
+  const popover = attachPopover (button, view.element, { label: "CPU history",
+                                                         onOpen:  () => view.setActive (true),
+                                                         onClose: () => view.setActive (false) });
+
+  const update = () =>
+  {
+    const running = audioContext.state === "running";
+    button.hidden = ! running;
+    sparkline.setActive (running);
+
+    if (! running)
+    {
+      meter.reset();
+      history.addGap();   // (so the chart doesn't join its line across the time the audio was off)
+      popover.close();
+    }
+  };
+
+  audioContext.addEventListener ("statechange", update);
+  update();
+}
+
+//==============================================================================
+// Makes a button open and close a popover holding the given content, placed below the button.
+// It closes on a click outside it, or Escape. Returns { open, close, isOpen }.
+function attachPopover (button, content, { label, onOpen, onClose } = {})
+{
+  const popover = document.createElement ("div");
+  popover.className = "cp-popover";
+  popover.setAttribute ("role", "dialog");
+  popover.setAttribute ("aria-label", label);
+  popover.hidden = true;
+  popover.append (content);
+  document.body.append (popover);
+
+  button.setAttribute ("aria-haspopup", "dialog");
+  button.setAttribute ("aria-expanded", "false");
 
   const position = () =>
   {
@@ -417,11 +454,11 @@ function createCPUDisplay (patchConnection)
   };
 
   const handleOutside = (e) => { if (! popover.contains (e.target) && ! button.contains (e.target)) close(); };
-  const handleKey = (e) => { if (e.key === "Escape") close(); };
+  const handleKey = (e) => { if (e.key === "Escape") { close(); button.focus(); } };
 
   function open()
   {
-    view.setActive (true);
+    onOpen?.();
     popover.hidden = false;
     position();
     button.setAttribute ("aria-expanded", "true");
@@ -436,32 +473,81 @@ function createCPUDisplay (patchConnection)
       return;
 
     popover.hidden = true;
-    view.setActive (false);
     button.setAttribute ("aria-expanded", "false");
     document.removeEventListener ("pointerdown", handleOutside, true);
     document.removeEventListener ("keydown", handleKey, true);
     window.removeEventListener ("resize", position);
+    onClose?.();
   }
 
   button.addEventListener ("click", () => popover.hidden ? open() : close());
-
-  const update = () =>
-  {
-    const running = audioContext.state === "running";
-    button.hidden = ! running;
-    sparkline.setActive (running);
-
-    if (! running)
-    {
-      meter.reset();
-      history.addGap();   // (so the chart doesn't join its line across the time the audio was off)
-      close();
-    }
-  };
-
-  audioContext.addEventListener ("statechange", update);
-  update();
+  return { open, close, get isOpen() { return ! popover.hidden; } };
 }
+
+//==============================================================================
+// "Get WAM": the address of this plugin's WAM module (the index.js next to this page), to load
+// it into another WAM host, with a button to copy it
+function createWAMLinkPopover()
+{
+  const moduleURL = new URL ("index.js", window.location.href).href;
+
+  const field = document.createElement ("input");
+  field.className = "wam-url";
+  field.type = "text";
+  field.readOnly = true;
+  field.value = moduleURL;
+  field.setAttribute ("aria-label", "WAM module URL");
+  field.addEventListener ("focus", () => field.select());
+
+  const copyButton = document.createElement ("button");
+  copyButton.textContent = "Copy";
+
+  const content = document.createElement ("div");
+  content.className = "wam-link";
+  content.innerHTML = `<h3 class="cp-section-title">WAM module</h3>
+                       <p class="wam-link-hint">Load this URL into any Web Audio Modules 2.0 host to use this plugin there.</p>
+                       <div class="wam-link-row"></div>
+                       <p class="wam-link-status" role="status"></p>`;
+  content.querySelector (".wam-link-row").append (field, copyButton);
+  const status = content.querySelector (".wam-link-status");
+
+  async function copy()
+  {
+    let copied = false;
+
+    try
+    {
+      await navigator.clipboard.writeText (moduleURL);
+      copied = true;
+    }
+    catch
+    {
+      // (the clipboard API needs a secure context: fall back to copying the selected text)
+      field.focus();
+      field.select();
+      copied = document.execCommand?.("copy") ?? false;
+    }
+
+    status.textContent = copied ? "Copied to the clipboard" : "Couldn't copy it: select the URL and copy it yourself";
+    copyButton.textContent = copied ? "Copied" : "Copy";
+    copyButton.classList.toggle ("on", copied);
+  }
+
+  copyButton.addEventListener ("click", copy);
+
+  attachPopover ($("get-wam"), content, {
+    label: "WAM module URL",
+    onOpen: () =>
+    {
+      status.textContent = "";
+      copyButton.textContent = "Copy";
+      copyButton.classList.remove ("on");
+      setTimeout (() => { field.focus(); field.select(); });
+    }
+  });
+}
+
+createWAMLinkPopover();
 
 //==============================================================================
 try

@@ -21,8 +21,6 @@ https://cesaref.github.io/wam/Pro54
 https://cesaref.github.io/wam/TX81Z
 
 
-https://cesaref.github.io/wam/ConvolutionReverb
-
 https://cesaref.github.io/wam/DynamicEQ
 
 https://cesaref.github.io/wam/GuitarLSTM
@@ -40,8 +38,6 @@ https://cesaref.github.io/wam/Pro54/index.js
 
 https://cesaref.github.io/wam/TX81Z/index.js
 
-
-https://cesaref.github.io/wam/ConvolutionReverb/index.js
 
 https://cesaref.github.io/wam/DynamicEQ/index.js
 
