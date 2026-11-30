@@ -1,6 +1,6 @@
 import { WebAudioModule } from './sdk/index.js';
 import { CompositeAudioNode, ParamMgrFactory } from './sdk/parammgr.js';
-import * as patch from "./cmaj_FilterEQ.js";
+import * as patch from "./cmaj_Dynamic_EQ.js";
 import { createPatchViewHolder } from "./cmaj_api/cmaj-patch-view.js"
 
 const getBaseUrl = (relativeURL) => {
@@ -63,7 +63,7 @@ export default class CmajModule extends WebAudioModule
   {
     const node = new CmajNode(this.audioContext);
 
-    this.patchConnection = await patch.createAudioWorkletNodePatchConnection (this.audioContext, "FilterEQ");
+    this.patchConnection = await patch.createAudioWorkletNodePatchConnection (this.audioContext, "Dynamic_EQ");
 
     const parameterList = this.buildParameterList();
     const paramMgrNode = await ParamMgrFactory.create(this, { internalParamsConfig: parameterList } );

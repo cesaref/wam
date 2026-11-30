@@ -1,8 +1,8 @@
 {
-    "identifier": "com.cmajor.examples.filtereq",
-    "name": "FilterEQ",
+    "identifier": "dev.cmajor.examples.dynamiceq",
+    "name": "Dynamic EQ",
     "vendor": "Cmajor Software Ltd",
-    "description": "A multiband filter with high pass, three peak filters, and low pass filter",
+    "description": "A six band floating-band dynamic EQ with mid/side bands, split or wide sidechains, and a spectrum analyser overlay",
     "version": "1.0",
     "apiVersion": "2.0.0", 
     "keywords": [ "Cmajor" ],
