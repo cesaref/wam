@@ -15,11 +15,15 @@
          display: flex; flex-direction: column; overflow: hidden; }
   .bar { display: flex; align-items: center; gap: 8px; padding: 8px 16px; background: var(--bar);
          border-bottom: 1px solid var(--line); flex-wrap: wrap; }
-  .title { font-weight: 700; letter-spacing: .06em; white-space: nowrap; }
+  /* (the title and status give up their space, with an ellipsis, before the buttons wrap) */
+  .info { flex: 1 1 0; min-width: 16em; display: flex; align-items: center; gap: 10px; }
+  .controls { flex: none; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .title { flex: 0 1 auto; min-width: 4em; overflow: hidden; text-overflow: ellipsis;
+           font-weight: 700; letter-spacing: .06em; white-space: nowrap; }
   .title small { font-weight: 400; letter-spacing: 0; color: var(--dim); margin-left: 6px; }
   .title a { color: inherit; }
   .title a:hover { color: var(--accent); }
-  .status { flex: 1; min-width: 12em; color: var(--dim); font-variant-numeric: tabular-nums;
+  .status { flex: 1 0 8em; min-width: 8em; color: var(--dim); font-variant-numeric: tabular-nums;
             overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .status.error { color: #ff7a6b; }
   button { background: var(--button); color: var(--text); border: 1px solid var(--border); border-radius: 4px;
@@ -34,20 +38,68 @@
   #panel.custom-gui > * > * { margin: auto; flex-shrink: 0; }
   #keyboard-dock { flex: 0 0 auto; height: 100px; padding: 8px 16px; background: var(--bar); border-top: 1px solid var(--line); }
   #keyboard-dock > * { height: 100%; margin: 0 auto; outline: none; }
-  @media (max-width: 640px) { .title small { display: none; } }
+
+  /* the CPU load: the patch panel's meter, sparkline and history view (panel_api/), with its
+     tokens mapped onto this page's colours */
+  .cp-theme { --cp-fg: var(--text); --cp-fg-muted: var(--dim); --cp-fg-subtle: #6b6964; --cp-divider: var(--line);
+              --cp-well-strong: #34343d; --cp-meter-track: #1d1d22; --cp-err: #ff7a6b;
+              --cp-cpu-trace: var(--dim); --cp-cpu-peak: var(--accent); --cp-cpu-over: var(--cp-err);
+              --cp-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+  .cp-cpu-button { display: inline-flex; align-items: center; gap: 8px; padding: 5px 8px; background: none; border-color: transparent; }
+  .cp-cpu-button[aria-expanded="true"] { background: var(--button); border-color: var(--border); }
+  .cp-cpu { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--dim); }
+  .cp-cpu-track { width: 48px; height: 4px; background: var(--cp-well-strong); border-radius: 999px; overflow: hidden; }
+  .cp-cpu-bar { width: 0; height: 100%; background: var(--dim); transition: width .15s ease; }
+  .cp-cpu-bar.cp-high { background: var(--cp-err); }
+  .cp-cpu-text { min-width: 3.5em; text-align: left; font-family: var(--cp-mono); font-variant-numeric: tabular-nums; }
+  .cp-cpu-spark { display: block; width: 48px; height: 16px; background: var(--cp-meter-track); border-radius: 2px; }
+  .cp-popover { position: fixed; z-index: 10; width: 400px; max-width: calc(100vw - 16px); padding-bottom: 12px; background: var(--bar);
+                border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 8px 28px rgb(0 0 0 / .6); }
+  .cp-section-title { margin: 0; padding: 12px 12px 6px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--dim); }
+  .cp-count { margin-left: 6px; font-size: 10px; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--cp-fg-subtle); }
+  .cp-empty { margin: 0; font-size: 12px; color: var(--dim); }
+  .cp-dim { color: var(--dim); }
+  .cp-spacer { flex: 1; }
+  .cp-small-button { padding: 2px 8px; font-size: 11px; }
+  .cp-cpu-chart { position: relative; margin: 0 12px; padding-bottom: 20px; }
+  .cp-cpu-chart-canvas { display: block; width: 100%; height: 120px; border-radius: 4px; }
+  :is(.cp-cpu-budget-label, .cp-cpu-scale-label, .cp-cpu-axis-label) { position: absolute; font-family: var(--cp-mono); font-size: 10px;
+                                                                         font-variant-numeric: tabular-nums; color: var(--cp-fg-subtle);
+                                                                         pointer-events: none; white-space: nowrap; }
+  .cp-cpu-budget-label { left: 6px; transform: translateY(-100%); color: var(--cp-cpu-over); }
+  .cp-cpu-scale-label { top: 8px; left: 6px; }
+  .cp-cpu-chart-empty { position: absolute; inset: 0 0 20px; display: grid; place-items: center; }
+  .cp-cpu-axis { position: absolute; left: 0; right: 0; bottom: 0; height: 20px; }
+  .cp-cpu-axis-label { bottom: 4px; transform: translateX(-50%); }
+  .cp-cpu-axis-label[data-edge="start"] { transform: none; }
+  .cp-cpu-axis-label[data-edge="end"] { transform: translateX(-100%); }
+  .cp-cpu-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 8px 0 0; padding: 0 12px; }
+  .cp-cpu-stat { display: flex; flex-direction: column-reverse; gap: 2px; min-width: 0; }
+  .cp-cpu-stat dt { font-size: 11px; color: var(--dim); }
+  .cp-cpu-stat-value { margin: 0; font-family: var(--cp-mono); font-size: 15px; font-variant-numeric: tabular-nums; }
+  .cp-cpu-stat.cp-over .cp-cpu-stat-value { color: var(--cp-err); }
+  .cp-cpu-footer { display: flex; align-items: center; gap: 6px; margin-top: 12px; padding: 0 12px; font-size: 11px; }
+  .cp-cpu-budget-value { font-family: var(--cp-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .cp-cpu-note { margin: 10px 12px 0; font-size: 11px; color: var(--cp-fg-subtle); }
+
+  @media (max-width: 640px) { .title small, .cp-cpu-spark { display: none; } }
 </style>
 </head>
-<body>
+<body class="cp-theme">
 <header class="bar">
-  <span class="title">Faust + Cmajor integration example <small>Faust DSP and Cmajor patch &middot; GRAME</small></span>
-  <span id="status" class="status" role="status">Loading&hellip;</span>
-  <button id="audio" title="Start or suspend audio processing">Start audio</button>
-  <button id="input" title="Process the browser's audio input" hidden>Input</button>
-  <button id="file" title="Play an audio file through the patch, looped" hidden>Audio file&hellip;</button>
-  <button id="play" hidden disabled>Play</button>
-  <button id="midi" title="Use the browser's MIDI inputs" hidden>MIDI</button>
-  <button id="keyboard" title="Show or hide the on-screen keyboard" hidden>Keyboard</button>
-  <button id="stop" title="All notes off (Escape)" hidden>Stop</button>
+  <div class="info">
+    <span class="title">Faust + Cmajor integration example <small>Faust DSP and Cmajor patch &middot; GRAME</small></span>
+    <span id="status" class="status" role="status">Loading&hellip;</span>
+  </div>
+  <div class="controls">
+    <button id="audio" title="Start or suspend audio processing">Start audio</button>
+    <button id="input" title="Process the browser's audio input" hidden>Input</button>
+    <button id="file" title="Play an audio file through the patch, looped" hidden>Audio file&hellip;</button>
+    <button id="play" hidden disabled>Play</button>
+    <button id="midi" title="Use the browser's MIDI inputs" hidden>MIDI</button>
+    <button id="keyboard" title="Show or hide the on-screen keyboard" hidden>Keyboard</button>
+    <button id="stop" title="All notes off (Escape)" hidden>Stop</button>
+  </div>
 </header>
 <main id="panel"></main>
 <div id="keyboard-dock" hidden></div>
@@ -57,6 +109,10 @@
 import { initializeWamHost } from "./sdk/index.js";
 import CmajModule from "./index.js";
 import PianoKeyboard from "./cmaj_api/cmaj-piano-keyboard.js";
+import { CPUHistory } from "./panel_api/core/cpu-history.js";
+import { FrameScheduler } from "./panel_api/core/frame-scheduler.js";
+import { CPUMeter } from "./panel_api/widgets/cpu-meter.js";
+import { CPUSparkline, CPUHistoryView } from "./panel_api/widgets/cpu-history-chart.js";
 
 const $ = (id) => document.getElementById (id);
 
@@ -306,6 +362,108 @@ $("play").addEventListener ("click", () =>
 });
 
 //==============================================================================
+// The CPU load: a meter and sparkline in the title bar (shown while the audio runs), which open
+// a popover with the panel's history chart and stats
+function createCPUDisplay (patchConnection)
+{
+  const scheduler = new FrameScheduler();
+  const history = new CPUHistory();
+  history.attach (patchConnection);
+
+  const meter = new CPUMeter (patchConnection);
+  meter.element.removeAttribute ("title");
+  const sparkline = new CPUSparkline (history, { scheduler });
+
+  // (the view shows the time budget per block from the audio device's properties)
+  const deviceProperties = { rate: audioContext.sampleRate, blockSize: 128 };
+  const store = { get: (key) => key === "deviceProperties" ? deviceProperties : undefined,
+                  subscribe: (keys, listener, callNow) => { if (callNow) listener(); return () => {}; } };
+
+  const view = new CPUHistoryView ({ store, scheduler }, history);
+  const note = document.createElement ("p");
+  note.className = "cp-cpu-note";
+  note.hidden = true;
+  view.element.append (note);
+
+  patchConnection.addCPUListener ((info) =>
+  {
+    note.hidden = ! (info?.timerResolutionMs > 0);
+    note.textContent = `This browser only gives audio code a ${info?.timerResolutionMs} ms timer, so the load is an average `
+                         + `over many blocks, and each peak is the least that its slowest block can have taken.`;
+  });
+
+  const popover = document.createElement ("div");
+  popover.className = "cp-popover";
+  popover.setAttribute ("role", "dialog");
+  popover.setAttribute ("aria-label", "CPU history");
+  popover.hidden = true;
+  popover.append (view.element);
+  document.body.append (popover);
+
+  const button = document.createElement ("button");
+  button.className = "cp-cpu-button";
+  button.title = "Audio CPU load: click for its history";
+  button.setAttribute ("aria-haspopup", "dialog");
+  button.setAttribute ("aria-expanded", "false");
+  button.hidden = true;
+  button.append (meter.element, sparkline.element);
+  $("audio").before (button);
+
+  const position = () =>
+  {
+    const r = button.getBoundingClientRect();
+    popover.style.top = `${r.bottom + 6}px`;
+    popover.style.left = `${Math.max (8, Math.min (window.innerWidth - popover.offsetWidth - 8, r.right - popover.offsetWidth))}px`;
+  };
+
+  const handleOutside = (e) => { if (! popover.contains (e.target) && ! button.contains (e.target)) close(); };
+  const handleKey = (e) => { if (e.key === "Escape") close(); };
+
+  function open()
+  {
+    view.setActive (true);
+    popover.hidden = false;
+    position();
+    button.setAttribute ("aria-expanded", "true");
+    document.addEventListener ("pointerdown", handleOutside, true);
+    document.addEventListener ("keydown", handleKey, true);
+    window.addEventListener ("resize", position);
+  }
+
+  function close()
+  {
+    if (popover.hidden)
+      return;
+
+    popover.hidden = true;
+    view.setActive (false);
+    button.setAttribute ("aria-expanded", "false");
+    document.removeEventListener ("pointerdown", handleOutside, true);
+    document.removeEventListener ("keydown", handleKey, true);
+    window.removeEventListener ("resize", position);
+  }
+
+  button.addEventListener ("click", () => popover.hidden ? open() : close());
+
+  const update = () =>
+  {
+    const running = audioContext.state === "running";
+    button.hidden = ! running;
+    sparkline.setActive (running);
+
+    if (! running)
+    {
+      meter.reset();
+      history.addGap();   // (so the chart doesn't join its line across the time the audio was off)
+      close();
+    }
+  };
+
+  audioContext.addEventListener ("statechange", update);
+  update();
+}
+
+//==============================================================================
 try
 {
   const [hostGroupId] = await initializeWamHost (audioContext);
@@ -313,6 +471,9 @@ try
 
   audioNode = plugin.audioNode;
   audioNode.connect (audioContext.destination);
+
+  if (plugin.patchConnection?.addCPUListener)
+    createCPUDisplay (plugin.patchConnection);
 
   const hasCustomGUI = !! plugin.patchConnection?.manifest?.view?.src;
   const gui = await plugin.createGui();
