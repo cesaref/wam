@@ -65,8 +65,7 @@ export default class CmajModule extends WebAudioModule
 
     this.patchConnection = await patch.createAudioWorkletNodePatchConnection (this.audioContext, "_808");
 
-    const parameterList = this.buildParameterList();
-    const paramMgrNode = await ParamMgrFactory.create(this, { internalParamsConfig: parameterList } );
+    const paramMgrNode = await ParamMgrFactory.create(this, this.buildParameterConfig());
 
     node.setup (this.patchConnection, paramMgrNode);
 
@@ -104,24 +103,36 @@ export default class CmajModule extends WebAudioModule
     return super.initialize(state);
   }
 
-  buildParameterList()
+  buildParameterConfig()
   {
-    const paramList = {};
+    const paramsConfig = {}, internalParamsConfig = {};
 
     const inputParameters  = this.patchConnection.inputEndpoints.filter (({ purpose }) => purpose === "parameter");
 
     inputParameters.forEach ((endpoint) =>
     {
-      paramList[endpoint.endpointID] =
+      const minValue = endpoint.annotation.min ?? 0;
+      const maxValue = endpoint.annotation.max ?? 1;
+      const defaultValue = endpoint.annotation.init ?? minValue;
+
+      // The ParamMgr gives an onChange callback the value minus max (0, minValue), which
+      // is the offset it needs for an AudioParam's intrinsic value, so add it back here.
+      // While the context is suspended, the ParamMgr passes on the internal defaultValue
+      // without subtracting anything, so that's given with the offset already removed.
+      const offset = Math.max (0, minValue);
+
+      paramsConfig[endpoint.endpointID] = { defaultValue, minValue, maxValue };
+
+      internalParamsConfig[endpoint.endpointID] =
       {
-        defaultValue: endpoint.annotation.init,
-        minValue: endpoint.annotation.min,
-        maxValue: endpoint.annotation.max,
-        onChange: (value) => { this.patchConnection.sendEventOrValue (endpoint.endpointID, value); }
+        defaultValue: defaultValue - offset,
+        minValue,
+        maxValue,
+        onChange: (value) => { this.patchConnection.sendEventOrValue (endpoint.endpointID, value + offset); }
       };
     });
 
-    return paramList;
+    return { paramsConfig, internalParamsConfig };
   }
 
   createGui()
